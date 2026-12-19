@@ -13,6 +13,7 @@
       --card: #fff;
       --accent: #0b71eb;
       --muted: #666;
+      --error: #d32f2f;
     }
 
     * { box-sizing: border-box; }
@@ -176,6 +177,19 @@
       margin-top: 6px;
     }
 
+    input.input-error {
+      border-color: var(--error);
+      box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.15);
+    }
+
+    .field-error {
+      color: var(--error);
+      font-size: 13px;
+      margin-top: 6px;
+      min-height: 18px;
+      font-weight: 600;
+    }
+
     .slides-list {
       display: flex;
       flex-wrap: wrap;
@@ -262,8 +276,9 @@
 
 <section class="form-grid">
   <div>
-    <label for="custName">اسم العميل</label>
+    <label for="custName">اسم العميل *</label>
     <input type="text" id="custName" placeholder="أدخل اسم العميل">
+    <div class="field-error" id="custNameError"></div>
   </div>
 </section>
 
@@ -295,6 +310,8 @@
 let slides = [{ images: [null, null, null], customerData: { custName: '' } }];
 let currentIndex = 0;
 
+const custNameInput = document.getElementById('custName');
+const custNameError = document.getElementById('custNameError');
 const placeholdersEl = document.getElementById('placeholders');
 const slidesListEl = document.getElementById('slidesList');
 const exportModal = document.getElementById('exportModal');
@@ -303,8 +320,27 @@ const exportStatus = document.getElementById('exportStatus');
 const sharePptxBtn = document.getElementById('sharePptxBtn');
 const downloadPptxBtn = document.getElementById('downloadPptxBtn');
 
-document.getElementById('custName').addEventListener('input', function () {
+function clearCustNameError() {
+  custNameInput.classList.remove('input-error');
+  custNameError.textContent = '';
+}
+
+function validateCustomerName() {
+  const name = (custNameInput.value || '').trim();
+  slides[currentIndex].customerData.custName = name;
+  if (!name) {
+    custNameInput.classList.add('input-error');
+    custNameError.textContent = 'برجاء كتابة اسم العميل أولاً قبل التحميل أو المشاركة.';
+    custNameInput.focus();
+    return false;
+  }
+  clearCustNameError();
+  return true;
+}
+
+custNameInput.addEventListener('input', function () {
   slides[currentIndex].customerData.custName = this.value.trim();
+  if (this.value.trim()) clearCustNameError();
 });
 
 function renderSlides() {
@@ -315,7 +351,8 @@ function renderSlides() {
     thumb.textContent = `سلايد ${index + 1}`;
     thumb.onclick = () => {
       currentIndex = index;
-      document.getElementById('custName').value = slides[index].customerData.custName || '';
+      custNameInput.value = slides[index].customerData.custName || '';
+      clearCustNameError();
       renderCurrentSlide();
     };
     slidesListEl.appendChild(thumb);
@@ -427,7 +464,8 @@ document.getElementById('addSlideBtn').onclick = () => {
   const inheritedName = slides[currentIndex].customerData.custName || '';
   slides.push({ images: [null, null, null], customerData: { custName: inheritedName } });
   currentIndex = slides.length - 1;
-  document.getElementById('custName').value = inheritedName;
+  custNameInput.value = inheritedName;
+  clearCustNameError();
   renderCurrentSlide();
 };
 
@@ -488,7 +526,8 @@ function getFileName() {
 }
 
 function openExportModal() {
-  const defaultName = (slides[0].customerData.custName || '').trim() || 'عرض-العملاء';
+  if (!validateCustomerName()) return;
+  const defaultName = (custNameInput.value || '').trim();
   exportFileNameInput.value = defaultName;
   exportStatus.textContent = '';
   exportModal.classList.add('open');
@@ -512,6 +551,10 @@ exportModal.addEventListener('click', (e) => {
 });
 
 downloadPptxBtn.onclick = async () => {
+  if (!validateCustomerName()) {
+    closeExportModal();
+    return;
+  }
   setExportBusy(true);
   exportStatus.textContent = 'جاري تجهيز الملف للتحميل...';
   try {
@@ -526,6 +569,10 @@ downloadPptxBtn.onclick = async () => {
 };
 
 sharePptxBtn.onclick = async () => {
+  if (!validateCustomerName()) {
+    closeExportModal();
+    return;
+  }
   setExportBusy(true);
   exportStatus.textContent = 'جاري تجهيز الملف للمشاركة...';
   const fileName = getFileName();
