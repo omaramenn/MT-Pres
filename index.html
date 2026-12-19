@@ -13,13 +13,12 @@
       --card: #fff;
       --accent: #0b71eb;
       --muted: #666;
-      --error: #e53935;
-      --success: #43a047;
-      --secondary: #2c8a2c;
     }
 
+    * { box-sizing: border-box; }
+
     html, body {
-      height: 100%;
+      min-height: 100%;
       margin: 0;
       font-family: Tahoma, Arial, sans-serif;
       background: var(--bg);
@@ -55,10 +54,9 @@
 
     button:hover { background: #095ac5; }
 
-    button.ghost {
-      background: transparent;
-      color: var(--accent);
-      border: 1px solid rgba(11, 113, 235, 0.15);
+    button.secondary {
+      background: #eef2ff;
+      color: #111;
     }
 
     main { margin-top: 12px; }
@@ -77,12 +75,16 @@
       gap: 12px;
     }
 
+    @media (max-width: 640px) {
+      .placeholders { grid-template-columns: 1fr; }
+    }
+
     .ph {
       position: relative;
       padding-top: 56.25%;
       background: linear-gradient(180deg, #eef2ff, #fff);
       border-radius: 8px;
-      border: 2px dashed rgba(0, 0, 0, 0.06);
+      border: 2px dashed rgba(0, 0, 0, 0.12);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -99,12 +101,14 @@
 
     .ph .label {
       position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
+      inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
       color: var(--muted);
       font-size: 13px;
+      padding: 8px;
+      text-align: center;
     }
 
     .form-grid {
@@ -124,6 +128,7 @@
       border: 1px solid #ccc;
       font-size: 14px;
       width: 100%;
+      margin-top: 6px;
     }
 
     .slides-list {
@@ -145,6 +150,84 @@
     .slide-thumb.active {
       background: var(--accent);
       color: white;
+    }
+
+    .picker-backdrop, .cam-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 999;
+    }
+
+    .cam-backdrop {
+      align-items: center;
+      padding: 14px;
+      z-index: 1001;
+    }
+
+    .picker-backdrop.open, .cam-backdrop.open { display: flex; }
+
+    .picker-sheet {
+      width: 100%;
+      max-width: 520px;
+      background: #fff;
+      border-radius: 16px 16px 0 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cam-box {
+      width: 100%;
+      max-width: 520px;
+      background: #111;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    video {
+      width: 100%;
+      max-height: 60vh;
+      border-radius: 8px;
+      background: #000;
+      object-fit: cover;
+    }
+
+    .cam-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    .picker-btn {
+      display: block;
+      text-align: center;
+      background: var(--accent);
+      color: #fff;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .picker-btn.secondary {
+      background: #eef2ff;
+      color: #111;
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #b71c1c;
+      min-height: 18px;
     }
   </style>
 </head>
@@ -170,123 +253,216 @@
 <main>
   <section class="slide-area">
     <div class="placeholders" id="placeholders"></div>
+    <div class="status-msg" id="statusMsg"></div>
   </section>
 
   <div class="slides-list" id="slidesList"></div>
-  <input type="file" id="hiddenFileInput" accept="image/*" style="display:none" />
+
+  <input type="file" id="galleryInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0" />
+  <input type="file" id="cameraInput" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0" />
 </main>
 
 </div>
 
+<div class="picker-backdrop" id="pickerModal">
+  <div class="picker-sheet">
+    <button type="button" id="pickCameraBtn">📷 تصوير بالكاميرا</button>
+    <label for="galleryInput" class="picker-btn secondary" id="pickGalleryBtn">🖼️ اختيار من الجاليري</label>
+    <button type="button" id="cancelPickerBtn" class="secondary">إلغاء</button>
+  </div>
+</div>
+
+<div class="cam-backdrop" id="camModal">
+  <div class="cam-box">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="cam-actions">
+      <button type="button" id="snapBtn">📸 التقاط الصورة</button>
+      <button type="button" class="secondary" id="closeCamBtn">إغلاق</button>
+    </div>
+  </div>
+</div>
+
 <script>
+let slides = [{ images: [null, null, null], customerData: { custName: '' } }];
+let currentIndex = 0;
+let pendingIdx = 0;
+let camStream = null;
 
-let slides=[{images:[null,null,null],customerData:{custName:''}}];
-let currentIndex=0;
+const placeholdersEl = document.getElementById('placeholders');
+const slidesListEl = document.getElementById('slidesList');
+const galleryInput = document.getElementById('galleryInput');
+const cameraInput = document.getElementById('cameraInput');
+const pickerModal = document.getElementById('pickerModal');
+const camModal = document.getElementById('camModal');
+const camVideo = document.getElementById('camVideo');
+const statusMsg = document.getElementById('statusMsg');
 
-const placeholdersEl=document.getElementById('placeholders');
-const slidesListEl=document.getElementById('slidesList');
-const hiddenInput=document.getElementById('hiddenFileInput');
-let pendingIdx=0;
-
-// حفظ اسم العميل داخل السلايد الحالي
-document.getElementById('custName').addEventListener('input',function(){
-  slides[currentIndex].customerData.custName=this.value.trim();
+document.getElementById('custName').addEventListener('input', function () {
+  slides[currentIndex].customerData.custName = this.value.trim();
 });
 
-function renderSlides(){
-  slidesListEl.innerHTML='';
-  slides.forEach((slide,index)=>{
-    const thumb=document.createElement('div');
-    thumb.className='slide-thumb'+(index===currentIndex?' active':'');
-    thumb.textContent=`سلايد ${index+1}`;
-    thumb.onclick=()=>{
-      currentIndex=index;
-      document.getElementById('custName').value=slides[index].customerData.custName||'';
+function renderSlides() {
+  slidesListEl.innerHTML = '';
+  slides.forEach((slide, index) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'slide-thumb' + (index === currentIndex ? ' active' : '');
+    thumb.textContent = `سلايد ${index + 1}`;
+    thumb.onclick = () => {
+      currentIndex = index;
+      document.getElementById('custName').value = slides[index].customerData.custName || '';
       renderCurrentSlide();
     };
     slidesListEl.appendChild(thumb);
   });
 }
 
-function renderCurrentSlide(){
-  placeholdersEl.innerHTML='';
-  slides[currentIndex].images.forEach((data,index)=>{
-    const ph=document.createElement('div');
-    ph.className='ph';
-    if(data){
-      const img=document.createElement('img');
-      img.src=data;
+function openPicker(index) {
+  pendingIdx = index;
+  statusMsg.textContent = '';
+  pickerModal.classList.add('open');
+}
+
+function closePicker() {
+  pickerModal.classList.remove('open');
+}
+
+function stopCamera() {
+  if (camStream) {
+    camStream.getTracks().forEach((t) => t.stop());
+    camStream = null;
+  }
+  camModal.classList.remove('open');
+}
+
+document.getElementById('pickCameraBtn').onclick = async () => {
+  closePicker();
+  statusMsg.textContent = '';
+
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      camVideo.srcObject = camStream;
+      camModal.classList.add('open');
+      return;
+    } catch (err) {
+      statusMsg.textContent = 'تعذر فتح الكاميرا المباشرة، جاري تجربة كاميرا النظام...';
+    }
+  }
+  cameraInput.click();
+};
+
+document.getElementById('snapBtn').onclick = () => {
+  if (!camVideo.videoWidth || !camVideo.videoHeight) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = camVideo.videoWidth;
+  canvas.height = camVideo.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(camVideo, 0, 0);
+  slides[currentIndex].images[pendingIdx] = canvas.toDataURL('image/jpeg', 0.9);
+  stopCamera();
+  renderCurrentSlide();
+};
+
+document.getElementById('closeCamBtn').onclick = stopCamera;
+
+document.getElementById('cancelPickerBtn').onclick = closePicker;
+pickerModal.addEventListener('click', (e) => {
+  if (e.target === pickerModal) closePicker();
+});
+
+function handleFileSelection(inputEl) {
+  inputEl.addEventListener('change', (e) => {
+    closePicker();
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      slides[currentIndex].images[pendingIdx] = reader.result;
+      renderCurrentSlide();
+    };
+    reader.onerror = () => {
+      statusMsg.textContent = 'تعذر قراءة الصورة.';
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+}
+
+handleFileSelection(galleryInput);
+handleFileSelection(cameraInput);
+
+function renderCurrentSlide() {
+  placeholdersEl.innerHTML = '';
+  slides[currentIndex].images.forEach((data, index) => {
+    const ph = document.createElement('div');
+    ph.className = 'ph';
+    if (data) {
+      const img = document.createElement('img');
+      img.src = data;
       ph.appendChild(img);
-    }else{
-      const label=document.createElement('div');
-      label.className='label';
-      label.textContent='اضغط لاختيار صورة';
+    } else {
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = 'اضغط للكاميرا أو الجاليري';
       ph.appendChild(label);
     }
-    ph.onclick=()=>{pendingIdx=index;hiddenInput.click();}
+    ph.onclick = () => openPicker(index);
     placeholdersEl.appendChild(ph);
   });
   renderSlides();
 }
 
-hiddenInput.addEventListener('change',e=>{
-  const reader=new FileReader();
-  reader.onload=()=>{
-    slides[currentIndex].images[pendingIdx]=reader.result;
-    renderCurrentSlide();
-  };
-  reader.readAsDataURL(e.target.files[0]);
-});
-
-document.getElementById('addSlideBtn').onclick=()=>{
-  const inheritedName=slides[currentIndex].customerData.custName||'';
-  slides.push({images:[null,null,null],customerData:{custName:inheritedName}});
-  currentIndex=slides.length-1;
-  document.getElementById('custName').value=inheritedName;
+document.getElementById('addSlideBtn').onclick = () => {
+  const inheritedName = slides[currentIndex].customerData.custName || '';
+  slides.push({ images: [null, null, null], customerData: { custName: inheritedName } });
+  currentIndex = slides.length - 1;
+  document.getElementById('custName').value = inheritedName;
   renderCurrentSlide();
 };
 
-document.getElementById('exportBtn').onclick=async()=>{
-  const pptx=new PptxGenJS();
-  pptx.layout='LAYOUT_WIDE';
+document.getElementById('exportBtn').onclick = async () => {
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
 
-  slides.forEach(slide=>{
-    const slideObj=pptx.addSlide();
-    const imgWidth=4;
-    const imgHeight=4.5;
+  slides.forEach((slide) => {
+    const slideObj = pptx.addSlide();
+    const imgWidth = 4;
+    const imgHeight = 4.5;
 
-    // إضافة اسم العميل أعلى السلايد
-    if(slide.customerData.custName){
-      slideObj.addText(slide.customerData.custName,{
-        x:0,
-        y:0.3,
-        w:13.33,
-        h:0.6,
-        align:'center',
-        fontSize:22,
-        bold:true,
-        color:'000000'
+    if (slide.customerData.custName) {
+      slideObj.addText(slide.customerData.custName, {
+        x: 0,
+        y: 0.3,
+        w: 13.33,
+        h: 0.6,
+        align: 'center',
+        fontSize: 22,
+        bold: true,
+        color: '000000'
       });
     }
 
-    slide.images.forEach((data,j)=>{
-      if(data){
+    slide.images.forEach((data, j) => {
+      if (data) {
         slideObj.addImage({
-          data:data,
-          x:0.6+j*(imgWidth+0.5),
-          y:1,
-          w:imgWidth,
-          h:imgHeight
+          data: data,
+          x: 0.6 + j * (imgWidth + 0.5),
+          y: 1,
+          w: imgWidth,
+          h: imgHeight
         });
       }
     });
   });
 
-  await pptx.writeFile({fileName:"عرض-العملاء.pptx"});
+  await pptx.writeFile({ fileName: 'عرض-العملاء.pptx' });
 };
 
 renderCurrentSlide();
-
 </script>
 </body>
 </html>
