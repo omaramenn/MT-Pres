@@ -53,6 +53,17 @@
 
     button:hover { background: #095ac5; }
 
+    button.secondary {
+      background: #eef2ff;
+      color: #111;
+      border: 1px solid rgba(11, 113, 235, 0.2);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     main { margin-top: 12px; }
 
     .slide-area {
@@ -157,7 +168,7 @@
     }
 
     input[type="text"] {
-      padding: 8px;
+      padding: 10px;
       border-radius: 6px;
       border: 1px solid #ccc;
       font-size: 14px;
@@ -184,6 +195,55 @@
     .slide-thumb.active {
       background: var(--accent);
       color: white;
+    }
+
+    .export-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .export-backdrop.open { display: flex; }
+
+    .export-sheet {
+      width: 100%;
+      max-width: 520px;
+      background: #fff;
+      border-radius: 16px 16px 0 0;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .export-sheet h2 {
+      margin: 0 0 4px 0;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    .file-name-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+
+    .file-name-group label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .export-status {
+      font-size: 13px;
+      color: #b71c1c;
+      text-align: center;
+      min-height: 18px;
     }
   </style>
 </head>
@@ -216,12 +276,32 @@
 
 </div>
 
+<!-- قائمة كتابة اسم الملف واختيار Share أو Download -->
+<div class="export-backdrop" id="exportModal">
+  <div class="export-sheet">
+    <h2>تصدير العرض</h2>
+    <div class="file-name-group">
+      <label for="exportFileName">اسم الملف (بدون .pptx)</label>
+      <input type="text" id="exportFileName" placeholder="مثال: عرض-العملاء">
+    </div>
+    <button type="button" id="sharePptxBtn">📤 مشاركة العرض (Share)</button>
+    <button type="button" id="downloadPptxBtn" class="secondary">📥 تحميل الملف (Download)</button>
+    <div class="export-status" id="exportStatus"></div>
+    <button type="button" id="cancelExportBtn" class="secondary">إلغاء</button>
+  </div>
+</div>
+
 <script>
 let slides = [{ images: [null, null, null], customerData: { custName: '' } }];
 let currentIndex = 0;
 
 const placeholdersEl = document.getElementById('placeholders');
 const slidesListEl = document.getElementById('slidesList');
+const exportModal = document.getElementById('exportModal');
+const exportFileNameInput = document.getElementById('exportFileName');
+const exportStatus = document.getElementById('exportStatus');
+const sharePptxBtn = document.getElementById('sharePptxBtn');
+const downloadPptxBtn = document.getElementById('downloadPptxBtn');
 
 document.getElementById('custName').addEventListener('input', function () {
   slides[currentIndex].customerData.custName = this.value.trim();
@@ -277,7 +357,6 @@ function renderCurrentSlide() {
     const actions = document.createElement('div');
     actions.className = 'ph-actions';
 
-    // إدخال الكاميرا المباشر
     const camId = `cam_${index}`;
     const camInput = document.createElement('input');
     camInput.type = 'file';
@@ -292,7 +371,6 @@ function renderCurrentSlide() {
     camLabel.className = 'action-label cam';
     camLabel.textContent = '📷 كاميرا';
 
-    // إدخال الجاليري المباشر
     const galId = `gal_${index}`;
     const galInput = document.createElement('input');
     galInput.type = 'file';
@@ -326,7 +404,7 @@ document.getElementById('addSlideBtn').onclick = () => {
   renderCurrentSlide();
 };
 
-document.getElementById('exportBtn').onclick = async () => {
+function buildPresentation() {
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
 
@@ -361,7 +439,87 @@ document.getElementById('exportBtn').onclick = async () => {
     });
   });
 
-  await pptx.writeFile({ fileName: 'عرض-العملاء.pptx' });
+  return pptx;
+}
+
+function getFileName() {
+  let rawName = (exportFileNameInput.value || '').trim();
+  rawName = rawName.replace(/\.pptx$/i, '');
+  const safeName = rawName ? rawName.replace(/[\\/:*?"<>|]/g, '-') : 'عرض-العملاء';
+  return `${safeName}.pptx`;
+}
+
+function openExportModal() {
+  const defaultName = (slides[0].customerData.custName || '').trim() || 'عرض-العملاء';
+  exportFileNameInput.value = defaultName;
+  exportStatus.textContent = '';
+  exportModal.classList.add('open');
+  exportFileNameInput.focus();
+}
+
+function closeExportModal() {
+  exportModal.classList.remove('open');
+}
+
+function setExportBusy(busy) {
+  sharePptxBtn.disabled = busy;
+  downloadPptxBtn.disabled = busy;
+  exportFileNameInput.disabled = busy;
+}
+
+document.getElementById('exportBtn').onclick = openExportModal;
+document.getElementById('cancelExportBtn').onclick = closeExportModal;
+exportModal.addEventListener('click', (e) => {
+  if (e.target === exportModal) closeExportModal();
+});
+
+downloadPptxBtn.onclick = async () => {
+  setExportBusy(true);
+  exportStatus.textContent = 'جاري تجهيز الملف للتحميل...';
+  try {
+    const pptx = buildPresentation();
+    await pptx.writeFile({ fileName: getFileName() });
+    closeExportModal();
+  } catch (err) {
+    exportStatus.textContent = 'حدث خطأ أثناء تحميل الملف.';
+  } finally {
+    setExportBusy(false);
+  }
+};
+
+sharePptxBtn.onclick = async () => {
+  setExportBusy(true);
+  exportStatus.textContent = 'جاري تجهيز الملف للمشاركة...';
+  try {
+    const pptx = buildPresentation();
+    const fileName = getFileName();
+    const blob = await pptx.write({ outputType: 'blob' });
+    const file = new File(
+      [blob],
+      fileName,
+      { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }
+    );
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: fileName,
+        text: 'عرض العملاء'
+      });
+      closeExportModal();
+    } else {
+      exportStatus.textContent = 'المتصفح لا يدعم مشاركة الملفات مباشرة — تم تحميل الملف بدلاً من ذلك.';
+      await pptx.writeFile({ fileName });
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      exportStatus.textContent = '';
+    } else {
+      exportStatus.textContent = 'تعذرت المشاركة، جرّب زر التحميل.';
+    }
+  } finally {
+    setExportBusy(false);
+  }
 };
 
 renderCurrentSlide();
