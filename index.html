@@ -228,6 +228,8 @@
       font-size: 13px;
       color: #b71c1c;
       min-height: 18px;
+      direction: ltr;
+      text-align: right;
     }
   </style>
 </head>
@@ -258,17 +260,17 @@
 
   <div class="slides-list" id="slidesList"></div>
 
-  <input type="file" id="galleryInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0" />
-  <input type="file" id="cameraInput" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0" />
+  <!-- بدون capture ليظهر اختيار النظام (كاميرا + جاليري + ملفات) -->
+  <input type="file" id="systemPickerInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0" />
 </main>
 
 </div>
 
 <div class="picker-backdrop" id="pickerModal">
   <div class="picker-sheet">
-    <button type="button" id="pickCameraBtn">📷 تصوير بالكاميرا</button>
-    <label for="galleryInput" class="picker-btn secondary" id="pickGalleryBtn">🖼️ اختيار من الجاليري</label>
-    <button type="button" id="cancelPickerBtn" class="secondary">إلغاء</button>
+    <label for="systemPickerInput" class="picker-btn" id="pickSystemBtn">📱 اختيار (كاميرا أو جاليري)</label>
+    <button type="button" class="secondary" id="pickLiveCamBtn">📷 كاميرا مباشرة داخل الصفحة</button>
+    <button type="button" class="secondary" id="cancelPickerBtn">إلغاء</button>
   </div>
 </div>
 
@@ -290,8 +292,7 @@ let camStream = null;
 
 const placeholdersEl = document.getElementById('placeholders');
 const slidesListEl = document.getElementById('slidesList');
-const galleryInput = document.getElementById('galleryInput');
-const cameraInput = document.getElementById('cameraInput');
+const systemPickerInput = document.getElementById('systemPickerInput');
 const pickerModal = document.getElementById('pickerModal');
 const camModal = document.getElementById('camModal');
 const camVideo = document.getElementById('camVideo');
@@ -334,24 +335,25 @@ function stopCamera() {
   camModal.classList.remove('open');
 }
 
-document.getElementById('pickCameraBtn').onclick = async () => {
+document.getElementById('pickLiveCamBtn').onclick = async () => {
   closePicker();
   statusMsg.textContent = '';
 
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    try {
-      camStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false
-      });
-      camVideo.srcObject = camStream;
-      camModal.classList.add('open');
-      return;
-    } catch (err) {
-      statusMsg.textContent = 'تعذر فتح الكاميرا المباشرة، جاري تجربة كاميرا النظام...';
-    }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    statusMsg.textContent = 'getUserMedia غير مدعوم في هذا المتصفح أو الرابط.';
+    return;
   }
-  cameraInput.click();
+
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+    camVideo.srcObject = camStream;
+    camModal.classList.add('open');
+  } catch (err) {
+    statusMsg.textContent = `Camera error: ${err.name || 'Error'} - ${err.message || ''}`;
+  }
 };
 
 document.getElementById('snapBtn').onclick = () => {
@@ -373,27 +375,22 @@ pickerModal.addEventListener('click', (e) => {
   if (e.target === pickerModal) closePicker();
 });
 
-function handleFileSelection(inputEl) {
-  inputEl.addEventListener('change', (e) => {
-    closePicker();
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
+systemPickerInput.addEventListener('change', (e) => {
+  closePicker();
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      slides[currentIndex].images[pendingIdx] = reader.result;
-      renderCurrentSlide();
-    };
-    reader.onerror = () => {
-      statusMsg.textContent = 'تعذر قراءة الصورة.';
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  });
-}
-
-handleFileSelection(galleryInput);
-handleFileSelection(cameraInput);
+  const reader = new FileReader();
+  reader.onload = () => {
+    slides[currentIndex].images[pendingIdx] = reader.result;
+    renderCurrentSlide();
+  };
+  reader.onerror = () => {
+    statusMsg.textContent = 'FileReader error: تعذر قراءة الصورة.';
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
 
 function renderCurrentSlide() {
   placeholdersEl.innerHTML = '';
@@ -407,7 +404,7 @@ function renderCurrentSlide() {
     } else {
       const label = document.createElement('div');
       label.className = 'label';
-      label.textContent = 'اضغط للكاميرا أو الجاليري';
+      label.textContent = 'اضغط لاختيار صورة';
       ph.appendChild(label);
     }
     ph.onclick = () => openPicker(index);
