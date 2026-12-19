@@ -44,26 +44,20 @@
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 10px 12px;
+      padding: 10px 14px;
       border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s;
       font-size: 14px;
     }
 
     button:hover { background: #095ac5; }
 
-    button.secondary {
-      background: #eef2ff;
-      color: #111;
-    }
-
     main { margin-top: 12px; }
 
     .slide-area {
       background: var(--card);
-      padding: 12px;
+      padding: 14px;
       border-radius: 10px;
       box-shadow: 0 6px 18px rgba(10, 10, 10, 0.04);
       margin-bottom: 20px;
@@ -72,11 +66,21 @@
     .placeholders {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      gap: 14px;
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 680px) {
       .placeholders { grid-template-columns: 1fr; }
+    }
+
+    .ph-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .ph {
@@ -85,11 +89,7 @@
       background: linear-gradient(180deg, #eef2ff, #fff);
       border-radius: 8px;
       border: 2px dashed rgba(0, 0, 0, 0.12);
-      display: flex;
-      align-items: center;
-      justify-content: center;
       overflow: hidden;
-      cursor: pointer;
     }
 
     .ph img {
@@ -107,8 +107,42 @@
       justify-content: center;
       color: var(--muted);
       font-size: 13px;
-      padding: 8px;
+    }
+
+    .ph-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .action-label {
+      display: block;
       text-align: center;
+      padding: 10px 8px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .action-label.cam {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .action-label.gal {
+      background: #eef2ff;
+      color: #111;
+      border: 1px solid rgba(11, 113, 235, 0.2);
+    }
+
+    .file-hidden {
+      position: fixed;
+      left: -9999px;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
     }
 
     .form-grid {
@@ -151,86 +185,6 @@
       background: var(--accent);
       color: white;
     }
-
-    .picker-backdrop, .cam-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.55);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 999;
-    }
-
-    .cam-backdrop {
-      align-items: center;
-      padding: 14px;
-      z-index: 1001;
-    }
-
-    .picker-backdrop.open, .cam-backdrop.open { display: flex; }
-
-    .picker-sheet {
-      width: 100%;
-      max-width: 520px;
-      background: #fff;
-      border-radius: 16px 16px 0 0;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .cam-box {
-      width: 100%;
-      max-width: 520px;
-      background: #111;
-      border-radius: 12px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    video {
-      width: 100%;
-      max-height: 60vh;
-      border-radius: 8px;
-      background: #000;
-      object-fit: cover;
-    }
-
-    .cam-actions {
-      display: flex;
-      gap: 8px;
-      justify-content: space-between;
-    }
-
-    .picker-btn {
-      display: block;
-      text-align: center;
-      background: var(--accent);
-      color: #fff;
-      padding: 12px;
-      border-radius: 8px;
-      font-weight: 600;
-      cursor: pointer;
-      font-size: 14px;
-    }
-
-    .picker-btn.secondary {
-      background: #eef2ff;
-      color: #111;
-    }
-
-    .status-msg {
-      margin-top: 10px;
-      font-size: 13px;
-      color: #b71c1c;
-      min-height: 18px;
-      direction: ltr;
-      text-align: right;
-    }
   </style>
 </head>
 
@@ -255,48 +209,19 @@
 <main>
   <section class="slide-area">
     <div class="placeholders" id="placeholders"></div>
-    <div class="status-msg" id="statusMsg"></div>
   </section>
 
   <div class="slides-list" id="slidesList"></div>
-
-  <!-- بدون capture ليظهر اختيار النظام (كاميرا + جاليري + ملفات) -->
-  <input type="file" id="systemPickerInput" accept="image/*" style="position:fixed;left:-9999px;opacity:0" />
 </main>
 
-</div>
-
-<div class="picker-backdrop" id="pickerModal">
-  <div class="picker-sheet">
-    <label for="systemPickerInput" class="picker-btn" id="pickSystemBtn">📱 اختيار (كاميرا أو جاليري)</label>
-    <button type="button" class="secondary" id="pickLiveCamBtn">📷 كاميرا مباشرة داخل الصفحة</button>
-    <button type="button" class="secondary" id="cancelPickerBtn">إلغاء</button>
-  </div>
-</div>
-
-<div class="cam-backdrop" id="camModal">
-  <div class="cam-box">
-    <video id="camVideo" autoplay playsinline muted></video>
-    <div class="cam-actions">
-      <button type="button" id="snapBtn">📸 التقاط الصورة</button>
-      <button type="button" class="secondary" id="closeCamBtn">إغلاق</button>
-    </div>
-  </div>
 </div>
 
 <script>
 let slides = [{ images: [null, null, null], customerData: { custName: '' } }];
 let currentIndex = 0;
-let pendingIdx = 0;
-let camStream = null;
 
 const placeholdersEl = document.getElementById('placeholders');
 const slidesListEl = document.getElementById('slidesList');
-const systemPickerInput = document.getElementById('systemPickerInput');
-const pickerModal = document.getElementById('pickerModal');
-const camModal = document.getElementById('camModal');
-const camVideo = document.getElementById('camVideo');
-const statusMsg = document.getElementById('statusMsg');
 
 document.getElementById('custName').addEventListener('input', function () {
   slides[currentIndex].customerData.custName = this.value.trim();
@@ -317,84 +242,25 @@ function renderSlides() {
   });
 }
 
-function openPicker(index) {
-  pendingIdx = index;
-  statusMsg.textContent = '';
-  pickerModal.classList.add('open');
-}
-
-function closePicker() {
-  pickerModal.classList.remove('open');
-}
-
-function stopCamera() {
-  if (camStream) {
-    camStream.getTracks().forEach((t) => t.stop());
-    camStream = null;
-  }
-  camModal.classList.remove('open');
-}
-
-document.getElementById('pickLiveCamBtn').onclick = async () => {
-  closePicker();
-  statusMsg.textContent = '';
-
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    statusMsg.textContent = 'getUserMedia غير مدعوم في هذا المتصفح أو الرابط.';
-    return;
-  }
-
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
-      audio: false
-    });
-    camVideo.srcObject = camStream;
-    camModal.classList.add('open');
-  } catch (err) {
-    statusMsg.textContent = `Camera error: ${err.name || 'Error'} - ${err.message || ''}`;
-  }
-};
-
-document.getElementById('snapBtn').onclick = () => {
-  if (!camVideo.videoWidth || !camVideo.videoHeight) return;
-  const canvas = document.createElement('canvas');
-  canvas.width = camVideo.videoWidth;
-  canvas.height = camVideo.videoHeight;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(camVideo, 0, 0);
-  slides[currentIndex].images[pendingIdx] = canvas.toDataURL('image/jpeg', 0.9);
-  stopCamera();
-  renderCurrentSlide();
-};
-
-document.getElementById('closeCamBtn').onclick = stopCamera;
-
-document.getElementById('cancelPickerBtn').onclick = closePicker;
-pickerModal.addEventListener('click', (e) => {
-  if (e.target === pickerModal) closePicker();
-});
-
-systemPickerInput.addEventListener('change', (e) => {
-  closePicker();
+function handleFileChange(e, imgIndex) {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
 
   const reader = new FileReader();
   reader.onload = () => {
-    slides[currentIndex].images[pendingIdx] = reader.result;
+    slides[currentIndex].images[imgIndex] = reader.result;
     renderCurrentSlide();
-  };
-  reader.onerror = () => {
-    statusMsg.textContent = 'FileReader error: تعذر قراءة الصورة.';
   };
   reader.readAsDataURL(file);
   e.target.value = '';
-});
+}
 
 function renderCurrentSlide() {
   placeholdersEl.innerHTML = '';
   slides[currentIndex].images.forEach((data, index) => {
+    const card = document.createElement('div');
+    card.className = 'ph-card';
+
     const ph = document.createElement('div');
     ph.className = 'ph';
     if (data) {
@@ -404,11 +270,50 @@ function renderCurrentSlide() {
     } else {
       const label = document.createElement('div');
       label.className = 'label';
-      label.textContent = 'اضغط لاختيار صورة';
+      label.textContent = `صورة ${index + 1}`;
       ph.appendChild(label);
     }
-    ph.onclick = () => openPicker(index);
-    placeholdersEl.appendChild(ph);
+
+    const actions = document.createElement('div');
+    actions.className = 'ph-actions';
+
+    // إدخال الكاميرا المباشر
+    const camId = `cam_${index}`;
+    const camInput = document.createElement('input');
+    camInput.type = 'file';
+    camInput.id = camId;
+    camInput.className = 'file-hidden';
+    camInput.accept = 'image/*';
+    camInput.setAttribute('capture', 'environment');
+    camInput.addEventListener('change', (e) => handleFileChange(e, index));
+
+    const camLabel = document.createElement('label');
+    camLabel.htmlFor = camId;
+    camLabel.className = 'action-label cam';
+    camLabel.textContent = '📷 كاميرا';
+
+    // إدخال الجاليري المباشر
+    const galId = `gal_${index}`;
+    const galInput = document.createElement('input');
+    galInput.type = 'file';
+    galInput.id = galId;
+    galInput.className = 'file-hidden';
+    galInput.accept = 'image/*';
+    galInput.addEventListener('change', (e) => handleFileChange(e, index));
+
+    const galLabel = document.createElement('label');
+    galLabel.htmlFor = galId;
+    galLabel.className = 'action-label gal';
+    galLabel.textContent = '🖼️ جاليري';
+
+    actions.appendChild(camInput);
+    actions.appendChild(camLabel);
+    actions.appendChild(galInput);
+    actions.appendChild(galLabel);
+
+    card.appendChild(ph);
+    card.appendChild(actions);
+    placeholdersEl.appendChild(card);
   });
   renderSlides();
 }
