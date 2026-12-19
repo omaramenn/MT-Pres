@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مصمم برزنتيشن مع بيانات العملاء</title>
+  <script src="https://unpkg.com/pptxgenjs@3.9.0/dist/pptxgen.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f7f7f8;
+      --card: #fff;
+      --accent: #0b71eb;
+      --muted: #666;
+      --error: #e53935;
+      --success: #43a047;
+      --secondary: #2c8a2c;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: #111;
+    }
+
+    .app { max-width: 980px; margin: 12px auto; padding: 14px; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    h1 { font-size: 18px; margin: 0; }
+
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      font-size: 14px;
+    }
+
+    button:hover { background: #095ac5; }
+
+    button.ghost {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid rgba(11, 113, 235, 0.15);
+    }
+
+    main { margin-top: 12px; }
+
+    .slide-area {
+      background: var(--card);
+      padding: 12px;
+      border-radius: 10px;
+      box-shadow: 0 6px 18px rgba(10, 10, 10, 0.04);
+      margin-bottom: 20px;
+    }
+
+    .placeholders {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .ph {
+      position: relative;
+      padding-top: 56.25%;
+      background: linear-gradient(180deg, #eef2ff, #fff);
+      border-radius: 8px;
+      border: 2px dashed rgba(0, 0, 0, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .ph img {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+
+    .ph .label {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+      margin-bottom: 20px;
+      background: var(--card);
+      padding: 15px;
+      border-radius: 10px;
+    }
+
+    input[type="text"] {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+      width: 100%;
+    }
+
+    .slides-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .slide-thumb {
+      background: var(--card);
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 1px solid #eee;
+      font-size: 13px;
+    }
+
+    .slide-thumb.active {
+      background: var(--accent);
+      color: white;
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+<header>
+  <h1>مصمم برزنتيشن — بيانات العملاء</h1>
+  <div class="controls">
+    <button id="addSlideBtn">➕ إضافة سلايد جديد</button>
+    <button id="exportBtn">📤 تصدير العرض</button>
+  </div>
+</header>
+
+<section class="form-grid">
+  <div>
+    <label for="custName">اسم العميل</label>
+    <input type="text" id="custName" placeholder="أدخل اسم العميل">
+  </div>
+</section>
+
+<main>
+  <section class="slide-area">
+    <div class="placeholders" id="placeholders"></div>
+  </section>
+
+  <div class="slides-list" id="slidesList"></div>
+  <input type="file" id="hiddenFileInput" accept="image/*" style="display:none" />
+</main>
+
+</div>
+
+<script>
+
+let slides=[{images:[null,null,null],customerData:{custName:''}}];
+let currentIndex=0;
+
+const placeholdersEl=document.getElementById('placeholders');
+const slidesListEl=document.getElementById('slidesList');
+const hiddenInput=document.getElementById('hiddenFileInput');
+let pendingIdx=0;
+
+// حفظ اسم العميل داخل السلايد الحالي
+document.getElementById('custName').addEventListener('input',function(){
+  slides[currentIndex].customerData.custName=this.value.trim();
+});
+
+function renderSlides(){
+  slidesListEl.innerHTML='';
+  slides.forEach((slide,index)=>{
+    const thumb=document.createElement('div');
+    thumb.className='slide-thumb'+(index===currentIndex?' active':'');
+    thumb.textContent=`سلايد ${index+1}`;
+    thumb.onclick=()=>{
+      currentIndex=index;
+      document.getElementById('custName').value=slides[index].customerData.custName||'';
+      renderCurrentSlide();
+    };
+    slidesListEl.appendChild(thumb);
+  });
+}
+
+function renderCurrentSlide(){
+  placeholdersEl.innerHTML='';
+  slides[currentIndex].images.forEach((data,index)=>{
+    const ph=document.createElement('div');
+    ph.className='ph';
+    if(data){
+      const img=document.createElement('img');
+      img.src=data;
+      ph.appendChild(img);
+    }else{
+      const label=document.createElement('div');
+      label.className='label';
+      label.textContent='اضغط لاختيار صورة';
+      ph.appendChild(label);
+    }
+    ph.onclick=()=>{pendingIdx=index;hiddenInput.click();}
+    placeholdersEl.appendChild(ph);
+  });
+  renderSlides();
+}
+
+hiddenInput.addEventListener('change',e=>{
+  const reader=new FileReader();
+  reader.onload=()=>{
+    slides[currentIndex].images[pendingIdx]=reader.result;
+    renderCurrentSlide();
+  };
+  reader.readAsDataURL(e.target.files[0]);
+});
+
+document.getElementById('addSlideBtn').onclick=()=>{
+  const inheritedName=slides[currentIndex].customerData.custName||'';
+  slides.push({images:[null,null,null],customerData:{custName:inheritedName}});
+  currentIndex=slides.length-1;
+  document.getElementById('custName').value=inheritedName;
+  renderCurrentSlide();
+};
+
+document.getElementById('exportBtn').onclick=async()=>{
+  const pptx=new PptxGenJS();
+  pptx.layout='LAYOUT_WIDE';
+
+  slides.forEach(slide=>{
+    const slideObj=pptx.addSlide();
+    const imgWidth=4;
+    const imgHeight=4.5;
+
+    // إضافة اسم العميل أعلى السلايد
+    if(slide.customerData.custName){
+      slideObj.addText(slide.customerData.custName,{
+        x:0,
+        y:0.3,
+        w:13.33,
+        h:0.6,
+        align:'center',
+        fontSize:22,
+        bold:true,
+        color:'000000'
+      });
+    }
+
+    slide.images.forEach((data,j)=>{
+      if(data){
+        slideObj.addImage({
+          data:data,
+          x:0.6+j*(imgWidth+0.5),
+          y:1,
+          w:imgWidth,
+          h:imgHeight
+        });
+      }
+    });
+  });
+
+  await pptx.writeFile({fileName:"عرض-العملاء.pptx"});
+};
+
+renderCurrentSlide();
+
+</script>
+</body>
+</html>
